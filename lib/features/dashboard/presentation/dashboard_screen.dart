@@ -1,6 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-
+import '../../organization/presentation/workspace_screen.dart';
 import '../../profile/data/user_model.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -405,26 +405,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildWorkspace() {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        _sectionTitle('Workspaces'),
-        const SizedBox(height: 8),
-        const Text(
-          'One place for all your organizations.',
-          style: TextStyle(color: _textSecondary),
-        ),
-        const SizedBox(height: 24),
-        _emptyCard(
-          icon: Icons.groups_2_rounded,
-          title: 'Organization Workspace',
-          description: 'Fitur membuat dan bergabung ke organisasi '
-              'belum diimplementasikan.',
-        ),
-      ],
-    );
+    return const WorkspaceScreen();
   }
-
   Widget _buildTasks() {
     return ListView(
       padding: const EdgeInsets.all(20),

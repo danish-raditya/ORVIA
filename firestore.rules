@@ -447,6 +447,139 @@ service cloud.firestore {
     // DEFAULT SECURITY - DENY UNKNOWN PATHS
     // =========================================
 
+    // ORVIA ORGANIZATION SECURITY
+
+    function orgPath(orgId) {
+      return /databases/$(database)/documents/organizations/$(orgId);
+    }
+
+    function memberPath(orgId, uid) {
+      return /databases/$(database)/documents/organizations/$(orgId)/members/$(uid);
+    }
+
+    function membershipPath(uid, orgId) {
+      return /databases/$(database)/documents/memberships/$(uid)/organizations/$(orgId);
+    }
+
+    function isOrgMember(orgId) {
+      return signedIn()
+        && exists(memberPath(orgId, request.auth.uid));
+    }
+
+    function isOrgAdmin(orgId) {
+      return isOrgMember(orgId)
+        && get(memberPath(orgId, request.auth.uid))
+            .data.role == 'admin';
+    }
+
+    function validOrganization(data) {
+      return data.keys().hasAll([
+        'name',
+        'description',
+        'ownerId',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'name',
+        'description',
+        'ownerId',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.name is string
+      && data.name.size() >= 3
+      && data.name.size() <= 100
+      && data.description is string
+      && data.description.size() <= 500
+      && data.ownerId is string
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    match /organizations/{orgId} {
+
+      allow get: if isOrgMember(orgId);
+
+      allow list: if false;
+
+      allow create: if signedIn()
+        && exists(
+          /databases/$(database)/documents/profiles/$(request.auth.uid)
+        )
+        && validOrganization(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && getAfter(memberPath(orgId, request.auth.uid))
+            .data.role == 'admin'
+        && getAfter(membershipPath(request.auth.uid, orgId))
+            .data.organizationId == orgId;
+
+      allow update: if isOrgAdmin(orgId)
+        && validOrganization(request.resource.data)
+        && request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasOnly([
+              'name',
+              'description',
+              'updatedAt'
+            ])
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+
+      match /members/{uid} {
+
+        allow read: if isOrgMember(orgId);
+
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && !exists(orgPath(orgId))
+          && getAfter(orgPath(orgId)).data.ownerId == uid
+          && request.resource.data.keys().hasAll([
+            'uid',
+            'role',
+            'divisionId',
+            'joinedAt'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'uid',
+            'role',
+            'divisionId',
+            'joinedAt'
+          ])
+          && request.resource.data.uid == uid
+          && request.resource.data.role == 'admin'
+          && request.resource.data.divisionId == null
+          && request.resource.data.joinedAt == request.time;
+
+        allow update, delete: if false;
+      }
+    }
+
+    match /memberships/{uid}/organizations/{orgId} {
+
+      allow read: if isOwner(uid);
+
+      allow create: if isOwner(uid)
+        && !exists(orgPath(orgId))
+        && getAfter(orgPath(orgId)).data.ownerId == uid
+        && getAfter(memberPath(orgId, uid)).data.role == 'admin'
+        && request.resource.data.keys().hasAll([
+          'organizationId',
+          'joinedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'organizationId',
+          'joinedAt'
+        ])
+        && request.resource.data.organizationId == orgId
+        && request.resource.data.joinedAt == request.time;
+
+      allow update, delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

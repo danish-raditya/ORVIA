@@ -75,3 +75,6 @@ app.*.map.json
 
 # Operating system files
 Thumbs.db
+
+# ORVIA local development credentials
+config/demo.local.json
