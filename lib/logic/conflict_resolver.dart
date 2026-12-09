@@ -54,8 +54,9 @@ ConflictResolution resolveTaskConflict({
         '(${status.name}).');
   }
 
-  final priority =
-      remote.priority.rank >= local.priority.rank ? remote.priority : local.priority;
+  final priority = remote.priority.rank >= local.priority.rank
+      ? remote.priority
+      : local.priority;
   if (local.priority != remote.priority) {
     notes.add('Prioritas memakai nilai tertinggi (${priority.name}).');
   }

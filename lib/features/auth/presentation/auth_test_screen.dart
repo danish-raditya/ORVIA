@@ -1,4 +1,3 @@
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -8,8 +7,7 @@ class AuthTestScreen extends StatefulWidget {
   const AuthTestScreen({super.key});
 
   @override
-  State<AuthTestScreen> createState() =>
-      _AuthTestScreenState();
+  State<AuthTestScreen> createState() => _AuthTestScreenState();
 }
 
 class _AuthTestScreenState extends State<AuthTestScreen> {
@@ -148,8 +146,7 @@ class _AuthTestScreenState extends State<AuthTestScreen> {
               );
             }
 
-            if (snapshot.connectionState ==
-                ConnectionState.waiting) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(
                 child: CircularProgressIndicator(),
               );
@@ -179,8 +176,7 @@ class _AuthTestScreenState extends State<AuthTestScreen> {
           child: Form(
             key: _formKey,
             child: Column(
-              crossAxisAlignment:
-              CrossAxisAlignment.stretch,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Center(
                   child: Container(
@@ -188,8 +184,7 @@ class _AuthTestScreenState extends State<AuthTestScreen> {
                     height: 88,
                     decoration: BoxDecoration(
                       color: _primaryColor,
-                      borderRadius:
-                      BorderRadius.circular(28),
+                      borderRadius: BorderRadius.circular(28),
                     ),
                     child: const Icon(
                       Icons.dashboard_customize_rounded,
@@ -198,13 +193,9 @@ class _AuthTestScreenState extends State<AuthTestScreen> {
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 32),
-
                 Text(
-                  _isRegister
-                      ? 'Create your account'
-                      : 'Welcome back',
+                  _isRegister ? 'Create your account' : 'Welcome back',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 30,
@@ -212,9 +203,7 @@ class _AuthTestScreenState extends State<AuthTestScreen> {
                     color: Color(0xFF111827),
                   ),
                 ),
-
                 const SizedBox(height: 8),
-
                 Text(
                   _isRegister
                       ? 'Daftar untuk mulai mengelola kegiatan.'
@@ -225,23 +214,18 @@ class _AuthTestScreenState extends State<AuthTestScreen> {
                     color: Color(0xFF64748B),
                   ),
                 ),
-
                 const SizedBox(height: 40),
-
                 const Text(
                   'Email address',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-
                 const SizedBox(height: 8),
-
                 TextFormField(
                   controller: _emailController,
                   enabled: !_isLoading,
-                  keyboardType:
-                  TextInputType.emailAddress,
+                  keyboardType: TextInputType.emailAddress,
                   autocorrect: false,
                   decoration: _inputDecoration(
                     hint: 'nama@email.com',
@@ -263,18 +247,14 @@ class _AuthTestScreenState extends State<AuthTestScreen> {
                     return null;
                   },
                 ),
-
                 const SizedBox(height: 20),
-
                 const Text(
                   'Password',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-
                 const SizedBox(height: 8),
-
                 TextFormField(
                   controller: _passwordController,
                   enabled: !_isLoading,
@@ -288,8 +268,7 @@ class _AuthTestScreenState extends State<AuthTestScreen> {
                     suffixIcon: IconButton(
                       onPressed: () {
                         setState(() {
-                          _isPasswordHidden =
-                          !_isPasswordHidden;
+                          _isPasswordHidden = !_isPasswordHidden;
                         });
                       },
                       icon: Icon(
@@ -311,62 +290,52 @@ class _AuthTestScreenState extends State<AuthTestScreen> {
                     return null;
                   },
                 ),
-
                 const SizedBox(height: 28),
-
                 SizedBox(
                   height: 54,
                   child: FilledButton(
-                    onPressed:
-                    _isLoading ? null : _submit,
+                    onPressed: _isLoading ? null : _submit,
                     style: FilledButton.styleFrom(
                       backgroundColor: _primaryColor,
                       shape: RoundedRectangleBorder(
-                        borderRadius:
-                        BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(14),
                       ),
                     ),
                     child: _isLoading
                         ? const SizedBox(
-                      width: 23,
-                      height: 23,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                      ),
-                    )
+                            width: 23,
+                            height: 23,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                            ),
+                          )
                         : Text(
-                      _isRegister
-                          ? 'Create Account'
-                          : 'Sign In',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                            _isRegister ? 'Create Account' : 'Sign In',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                   ),
                 ),
-
                 const SizedBox(height: 16),
-
                 TextButton(
                   onPressed: _isLoading
                       ? null
                       : () {
-                    setState(() {
-                      _isRegister = !_isRegister;
-                      _passwordController.clear();
-                    });
-                    _formKey.currentState?.reset();
-                  },
+                          setState(() {
+                            _isRegister = !_isRegister;
+                            _passwordController.clear();
+                          });
+                          _formKey.currentState?.reset();
+                        },
                   child: Text(
                     _isRegister
                         ? 'Sudah punya akun? Sign In'
                         : 'Belum punya akun? Register',
                   ),
                 ),
-
                 const SizedBox(height: 24),
-
                 const Text(
                   'Firebase Authentication • Development',
                   textAlign: TextAlign.center,
@@ -424,17 +393,14 @@ class _AuthTestScreenState extends State<AuthTestScreen> {
             maxWidth: 420,
           ),
           child: Column(
-            crossAxisAlignment:
-            CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Icon(
                 Icons.check_circle_rounded,
                 color: Color(0xFF059669),
                 size: 88,
               ),
-
               const SizedBox(height: 24),
-
               const Text(
                 'Authentication Successful!',
                 textAlign: TextAlign.center,
@@ -443,29 +409,23 @@ class _AuthTestScreenState extends State<AuthTestScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-
               const SizedBox(height: 12),
-
               const Text(
                 'Akun berhasil terhubung ke Firebase.',
                 textAlign: TextAlign.center,
               ),
-
               const SizedBox(height: 32),
-
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius:
-                  BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: const Color(0xFFE2E8F0),
                   ),
                 ),
                 child: Column(
-                  crossAxisAlignment:
-                  CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Email'),
                     const SizedBox(height: 6),
@@ -483,29 +443,22 @@ class _AuthTestScreenState extends State<AuthTestScreen> {
                     const Text('Email Verified'),
                     const SizedBox(height: 6),
                     Text(
-                      user.emailVerified
-                          ? 'Verified'
-                          : 'Not Verified',
+                      user.emailVerified ? 'Verified' : 'Not Verified',
                     ),
                     const Divider(height: 32),
                     const Text('Provider'),
                     const SizedBox(height: 6),
                     Text(
-                      user.providerData
-                          .map((p) => p.providerId)
-                          .join(', '),
+                      user.providerData.map((p) => p.providerId).join(', '),
                     ),
                   ],
                 ),
               ),
-
               const SizedBox(height: 24),
-
               SizedBox(
                 height: 52,
                 child: FilledButton.icon(
-                  onPressed:
-                  _isLoading ? null : _logout,
+                  onPressed: _isLoading ? null : _logout,
                   icon: const Icon(Icons.logout),
                   label: const Text('Sign Out'),
                 ),

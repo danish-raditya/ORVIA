@@ -71,9 +71,8 @@ ProductivityReport evaluateProductivity(
   final completed = completedList.length;
 
   // R1 — rasio penyelesaian.
-  final r1 = total == 0
-      ? kWeightCompletion
-      : kWeightCompletion * (completed / total);
+  final r1 =
+      total == 0 ? kWeightCompletion : kWeightCompletion * (completed / total);
 
   // R2 — ketepatan waktu task selesai yang memiliki deadline.
   final completedWithDeadline = completedList
@@ -90,17 +89,16 @@ ProductivityReport evaluateProductivity(
   // R3 — penyelesaian task prioritas tinggi.
   final highPriority =
       tasks.where((task) => task.priority == TaskPriority.high).toList();
-  final highPriorityCompleted = highPriority
-      .where((task) => task.status == TaskStatus.completed)
-      .length;
+  final highPriorityCompleted =
+      highPriority.where((task) => task.status == TaskStatus.completed).length;
   final r3 = highPriority.isEmpty
       ? kWeightHighPriority
       : kWeightHighPriority * (highPriorityCompleted / highPriority.length);
 
   // R4 — penalti task terbuka yang melewati deadline.
   final overdue = openTasks
-      .where((task) =>
-          task.deadline != null && task.deadline!.isBefore(reference))
+      .where(
+          (task) => task.deadline != null && task.deadline!.isBefore(reference))
       .toList(growable: false);
   final r4 = openTasks.isEmpty
       ? kWeightOverdue

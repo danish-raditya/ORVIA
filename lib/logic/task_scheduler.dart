@@ -163,9 +163,7 @@ List<TaskItem> _topologicalOrder(
 
   if (result.length < tasks.length) {
     // Sisa node berada dalam siklus; tetap tampilkan agar tidak hilang.
-    final leftovers = tasks
-        .where((task) => !emitted.contains(task.id))
-        .toList()
+    final leftovers = tasks.where((task) => !emitted.contains(task.id)).toList()
       ..sort(_compareTasks);
     result.addAll(leftovers);
   }

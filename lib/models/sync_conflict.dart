@@ -33,8 +33,8 @@ class SyncConflict {
       localRevision: (data['localRevision'] as num?)?.toInt() ?? 0,
       remoteRevision: (data['remoteRevision'] as num?)?.toInt() ?? 0,
       resolvedRevision: (data['resolvedRevision'] as num?)?.toInt() ?? 0,
-      fields: (data['fields'] as List?)?.whereType<String>().toList() ??
-          const [],
+      fields:
+          (data['fields'] as List?)?.whereType<String>().toList() ?? const [],
       resolution: (data['resolution'] as String?) ?? '',
       createdAt: data['createdAt'] is DateTime
           ? data['createdAt'] as DateTime

@@ -1,18 +1,15 @@
-
 import 'package:firebase_auth/firebase_auth.dart';
 
 class AuthRepository {
   final FirebaseAuth _auth;
 
-  AuthRepository({FirebaseAuth? auth})
-      : _auth = auth ?? FirebaseAuth.instance;
+  AuthRepository({FirebaseAuth? auth}) : _auth = auth ?? FirebaseAuth.instance;
 
   // Mendapatkan pengguna aktif.
   User? get currentUser => _auth.currentUser;
 
   // Memantau perubahan sesi pengguna.
-  Stream<User?> get authStateChanges =>
-      _auth.authStateChanges();
+  Stream<User?> get authStateChanges => _auth.authStateChanges();
 
   // Register akun baru.
   Future<UserCredential> register({

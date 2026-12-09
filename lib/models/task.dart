@@ -120,8 +120,7 @@ class TaskItem {
       status: status ?? this.status,
       dependsOn: dependsOn ?? this.dependsOn,
       revision: revision ?? this.revision,
-      completedAt:
-          clearCompletedAt ? null : (completedAt ?? this.completedAt),
+      completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
