@@ -1,0 +1,4 @@
+storeFile=C:\\Users\\LENOVO LOQ\\upload-keystore.jks
+storePassword=GANTI_DENGAN_PASSWORD_STORE
+keyAlias=upload
+keyPassword=GANTI_DENGAN_PASSWORD_KEY

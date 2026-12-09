@@ -1,0 +1,194 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isNonEmptyString(value, maxLength) {
+      return value is string && value.size() > 0 && value.size() <= maxLength;
+    }
+
+    function isOptionalString(value, maxLength) {
+      return value == null || (value is string && value.size() <= maxLength);
+    }
+
+    function isTimestamp(value) {
+      return value is timestamp;
+    }
+
+    function newData() {
+      return request.resource.data;
+    }
+
+    function oldData() {
+      return resource.data;
+    }
+
+    function validKegiatanCommon() {
+      return newData().keys().hasAll([
+          'id', 'name', 'description', 'eventDate', 'createdAt', 'updatedAt'
+        ])
+        && newData().keys().hasOnly([
+          'id', 'name', 'description', 'eventDate', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(newData().id, 64)
+        && isNonEmptyString(newData().name, 120)
+        && isOptionalString(newData().description, 2000)
+        && isTimestamp(newData().eventDate)
+        && isTimestamp(newData().createdAt)
+        && newData().updatedAt == request.time;
+    }
+
+    function validTaskCommon() {
+      return newData().keys().hasAll([
+          'id', 'activityId', 'title', 'note', 'assignee', 'deadline',
+          'priority', 'status', 'dependsOn', 'revision', 'completedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && newData().keys().hasOnly([
+          'id', 'activityId', 'title', 'note', 'assignee', 'deadline',
+          'priority', 'status', 'dependsOn', 'revision', 'completedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(newData().id, 64)
+        && isNonEmptyString(newData().activityId, 64)
+        && isNonEmptyString(newData().title, 160)
+        && isOptionalString(newData().note, 2000)
+        && isOptionalString(newData().assignee, 120)
+        && (newData().deadline == null || isTimestamp(newData().deadline))
+        && newData().priority in ['low', 'medium', 'high']
+        && newData().status in ['notStarted', 'inProgress', 'completed']
+        && newData().dependsOn is list
+        && newData().dependsOn.size() <= 20
+        && newData().revision is int
+        && newData().revision >= 1
+        && (newData().completedAt == null || isTimestamp(newData().completedAt))
+        && isTimestamp(newData().createdAt)
+        && newData().updatedAt == request.time;
+    }
+
+    function validConflict() {
+      return newData().keys().hasAll([
+          'taskId', 'taskTitle', 'activityId', 'localRevision', 'remoteRevision',
+          'resolvedRevision', 'fields', 'resolution', 'createdAt'
+        ])
+        && newData().keys().hasOnly([
+          'taskId', 'taskTitle', 'activityId', 'localRevision', 'remoteRevision',
+          'resolvedRevision', 'fields', 'resolution', 'createdAt'
+        ])
+        && isNonEmptyString(newData().taskId, 64)
+        && isNonEmptyString(newData().taskTitle, 160)
+        && isNonEmptyString(newData().activityId, 64)
+        && newData().localRevision is int
+        && newData().localRevision >= 1
+        && newData().remoteRevision is int
+        && newData().remoteRevision >= 1
+        && newData().resolvedRevision is int
+        && newData().resolvedRevision >= 1
+        && newData().fields is list
+        && newData().fields.size() <= 20
+        && isOptionalString(newData().resolution, 2000)
+        && newData().createdAt == request.time;
+    }
+
+    function validProfile(uid) {
+      return newData().keys().hasAll([
+          'uid', 'id', 'username', 'name', 'email', 'role', 'division', 'nim',
+          'createdAt', 'updatedAt'
+        ])
+        && newData().keys().hasOnly([
+          'uid', 'id', 'username', 'name', 'email', 'role', 'division', 'nim',
+          'createdAt', 'updatedAt'
+        ])
+        && newData().uid == uid
+        && isNonEmptyString(newData().id, 64)
+        && isNonEmptyString(newData().username, 64)
+        && isNonEmptyString(newData().name, 120)
+        && isNonEmptyString(newData().email, 160)
+        && newData().role in ['admin', 'coordinator', 'member']
+        && isOptionalString(newData().division, 120)
+        && isOptionalString(newData().nim, 32)
+        && isTimestamp(newData().createdAt)
+        && newData().updatedAt == request.time;
+    }
+
+    function validCatatan() {
+      return newData().keys().hasAll([
+          'id', 'judul', 'isi', 'createdAt', 'updatedAt'
+        ])
+        && newData().keys().hasOnly([
+          'id', 'judul', 'isi', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(newData().id, 64)
+        && isNonEmptyString(newData().judul, 160)
+        && isOptionalString(newData().isi, 5000)
+        && isTimestamp(newData().createdAt)
+        && newData().updatedAt == request.time;
+    }
+
+    // Project utama `manajemen_kegiatan`, isolasi per user Firebase.
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validProfile(uid);
+      allow delete: if false;
+
+      match /kegiatan/{kegiatanId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && validKegiatanCommon()
+          && newData().createdAt == request.time;
+        allow update: if isOwner(uid)
+          && validKegiatanCommon()
+          && newData().createdAt == oldData().createdAt;
+        allow delete: if isOwner(uid);
+      }
+
+      match /task/{taskId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && validTaskCommon()
+          && newData().revision == 1
+          && newData().createdAt == request.time;
+        allow update: if isOwner(uid)
+          && validTaskCommon()
+          && newData().createdAt == oldData().createdAt
+          && (!('revision' in oldData())
+              || newData().revision == oldData().revision + 1);
+        allow delete: if isOwner(uid);
+      }
+
+      match /conflicts/{conflictId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && validConflict();
+        allow update, delete: if false;
+      }
+
+      match /preferences/{docId} {
+        allow read: if isOwner(uid);
+        allow write: if isOwner(uid)
+          && newData().keys().hasAll(['reminderEnabled', 'updatedAt'])
+          && newData().keys().hasOnly(['reminderEnabled', 'updatedAt'])
+          && newData().reminderEnabled is bool
+          && newData().updatedAt == request.time;
+      }
+
+      // Struktur ketat LKM12: users/{uid}/catatan/{idCatatan}
+      match /catatan/{idCatatan} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && validCatatan()
+          && newData().createdAt == request.time;
+        allow update: if isOwner(uid)
+          && validCatatan()
+          && newData().createdAt == oldData().createdAt;
+        allow delete: if isOwner(uid);
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "93622229959",
+    "project_id": "manajemen-organisasi-8064b",
+    "storage_bucket": "manajemen-organisasi-8064b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:93622229959:android:283b5f8ca4d778792857e2",
+        "android_client_info": {
+          "package_name": "com.example.manajemen_kegiatan"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAVQQcZsDU3yr40ficA71McOZzIiLxuok4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
