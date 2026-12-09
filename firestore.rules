@@ -1,21 +1,37 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // =========================================
+    // ORVIA - AUTHENTICATION HELPERS
+    // =========================================
+
     function signedIn() {
       return request.auth != null;
     }
 
     function isOwner(uid) {
-      return signedIn() && request.auth.uid == uid;
+      return signedIn()
+        && request.auth.uid == uid;
+    }
+
+    function isProfileOwner(uid) {
+      return isOwner(uid)
+        && request.auth.token.email != null;
     }
 
     function isNonEmptyString(value, maxLength) {
-      return value is string && value.size() > 0 && value.size() <= maxLength;
+      return value is string
+        && value.size() > 0
+        && value.size() <= maxLength;
     }
 
     function isOptionalString(value, maxLength) {
-      return value == null || (value is string && value.size() <= maxLength);
+      return value == null
+        || (value is string
+          && value.size() <= maxLength);
     }
 
     function isTimestamp(value) {
@@ -30,165 +46,410 @@ service cloud.firestore {
       return resource.data;
     }
 
+
+    // =========================================
+    // ORVIA - NEW USER PROFILE VALIDATION
+    // =========================================
+
+    function isValidProfile(data, uid) {
+      return data.keys().hasAll([
+        'uid',
+        'fullName',
+        'email',
+        'nim',
+        'institution',
+        'photoUrl',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'fullName',
+        'email',
+        'nim',
+        'institution',
+        'photoUrl',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.uid == uid
+      && data.fullName is string
+      && data.fullName.size() >= 3
+      && data.fullName.size() <= 100
+      && data.email is string
+      && data.nim is string
+      && data.nim.size() <= 30
+      && data.institution is string
+      && data.institution.size() <= 150
+      && data.photoUrl == null
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+
+    // =========================================
+    // ORVIA - NEW PROFILES COLLECTION
+    // =========================================
+
+    match /profiles/{uid} {
+
+      allow get: if isProfileOwner(uid);
+
+      allow list: if false;
+
+      allow create: if isProfileOwner(uid)
+        && isValidProfile(newData(), uid)
+        && newData().email == request.auth.token.email
+        && newData().createdAt == request.time
+        && newData().updatedAt == request.time;
+
+      allow update: if isProfileOwner(uid)
+        && isValidProfile(newData(), uid)
+        && newData()
+          .diff(oldData())
+          .affectedKeys()
+          .hasOnly([
+            'fullName',
+            'nim',
+            'institution',
+            'updatedAt'
+          ])
+        && newData().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+
+    // =========================================
+    // LEGACY - ACTIVITY VALIDATION
+    // =========================================
+
     function validKegiatanCommon() {
       return newData().keys().hasAll([
-          'id', 'name', 'description', 'eventDate', 'createdAt', 'updatedAt'
-        ])
-        && newData().keys().hasOnly([
-          'id', 'name', 'description', 'eventDate', 'createdAt', 'updatedAt'
-        ])
-        && isNonEmptyString(newData().id, 64)
-        && isNonEmptyString(newData().name, 120)
-        && isOptionalString(newData().description, 2000)
-        && isTimestamp(newData().eventDate)
-        && isTimestamp(newData().createdAt)
-        && newData().updatedAt == request.time;
+        'id',
+        'name',
+        'description',
+        'eventDate',
+        'createdAt',
+        'updatedAt'
+      ])
+      && newData().keys().hasOnly([
+        'id',
+        'name',
+        'description',
+        'eventDate',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isNonEmptyString(newData().id, 64)
+      && isNonEmptyString(newData().name, 120)
+      && isOptionalString(newData().description, 2000)
+      && isTimestamp(newData().eventDate)
+      && isTimestamp(newData().createdAt)
+      && newData().updatedAt == request.time;
     }
+
+
+    // =========================================
+    // LEGACY - TASK VALIDATION
+    // =========================================
 
     function validTaskCommon() {
       return newData().keys().hasAll([
-          'id', 'activityId', 'title', 'note', 'assignee', 'deadline',
-          'priority', 'status', 'dependsOn', 'revision', 'completedAt',
-          'createdAt', 'updatedAt'
-        ])
-        && newData().keys().hasOnly([
-          'id', 'activityId', 'title', 'note', 'assignee', 'deadline',
-          'priority', 'status', 'dependsOn', 'revision', 'completedAt',
-          'createdAt', 'updatedAt'
-        ])
-        && isNonEmptyString(newData().id, 64)
-        && isNonEmptyString(newData().activityId, 64)
-        && isNonEmptyString(newData().title, 160)
-        && isOptionalString(newData().note, 2000)
-        && isOptionalString(newData().assignee, 120)
-        && (newData().deadline == null || isTimestamp(newData().deadline))
-        && newData().priority in ['low', 'medium', 'high']
-        && newData().status in ['notStarted', 'inProgress', 'completed']
-        && newData().dependsOn is list
-        && newData().dependsOn.size() <= 20
-        && newData().revision is int
-        && newData().revision >= 1
-        && (newData().completedAt == null || isTimestamp(newData().completedAt))
-        && isTimestamp(newData().createdAt)
-        && newData().updatedAt == request.time;
+        'id',
+        'activityId',
+        'title',
+        'note',
+        'assignee',
+        'deadline',
+        'priority',
+        'status',
+        'dependsOn',
+        'revision',
+        'completedAt',
+        'createdAt',
+        'updatedAt'
+      ])
+      && newData().keys().hasOnly([
+        'id',
+        'activityId',
+        'title',
+        'note',
+        'assignee',
+        'deadline',
+        'priority',
+        'status',
+        'dependsOn',
+        'revision',
+        'completedAt',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isNonEmptyString(newData().id, 64)
+      && isNonEmptyString(newData().activityId, 64)
+      && isNonEmptyString(newData().title, 160)
+      && isOptionalString(newData().note, 2000)
+      && isOptionalString(newData().assignee, 120)
+      && (
+        newData().deadline == null
+        || isTimestamp(newData().deadline)
+      )
+      && newData().priority in [
+        'low',
+        'medium',
+        'high'
+      ]
+      && newData().status in [
+        'notStarted',
+        'inProgress',
+        'completed'
+      ]
+      && newData().dependsOn is list
+      && newData().dependsOn.size() <= 20
+      && newData().revision is int
+      && newData().revision >= 1
+      && (
+        newData().completedAt == null
+        || isTimestamp(newData().completedAt)
+      )
+      && isTimestamp(newData().createdAt)
+      && newData().updatedAt == request.time;
     }
+
+
+    // =========================================
+    // LEGACY - CONFLICT VALIDATION
+    // =========================================
 
     function validConflict() {
       return newData().keys().hasAll([
-          'taskId', 'taskTitle', 'activityId', 'localRevision', 'remoteRevision',
-          'resolvedRevision', 'fields', 'resolution', 'createdAt'
-        ])
-        && newData().keys().hasOnly([
-          'taskId', 'taskTitle', 'activityId', 'localRevision', 'remoteRevision',
-          'resolvedRevision', 'fields', 'resolution', 'createdAt'
-        ])
-        && isNonEmptyString(newData().taskId, 64)
-        && isNonEmptyString(newData().taskTitle, 160)
-        && isNonEmptyString(newData().activityId, 64)
-        && newData().localRevision is int
-        && newData().localRevision >= 1
-        && newData().remoteRevision is int
-        && newData().remoteRevision >= 1
-        && newData().resolvedRevision is int
-        && newData().resolvedRevision >= 1
-        && newData().fields is list
-        && newData().fields.size() <= 20
-        && isOptionalString(newData().resolution, 2000)
-        && newData().createdAt == request.time;
+        'taskId',
+        'taskTitle',
+        'activityId',
+        'localRevision',
+        'remoteRevision',
+        'resolvedRevision',
+        'fields',
+        'resolution',
+        'createdAt'
+      ])
+      && newData().keys().hasOnly([
+        'taskId',
+        'taskTitle',
+        'activityId',
+        'localRevision',
+        'remoteRevision',
+        'resolvedRevision',
+        'fields',
+        'resolution',
+        'createdAt'
+      ])
+      && isNonEmptyString(newData().taskId, 64)
+      && isNonEmptyString(newData().taskTitle, 160)
+      && isNonEmptyString(newData().activityId, 64)
+      && newData().localRevision is int
+      && newData().localRevision >= 1
+      && newData().remoteRevision is int
+      && newData().remoteRevision >= 1
+      && newData().resolvedRevision is int
+      && newData().resolvedRevision >= 1
+      && newData().fields is list
+      && newData().fields.size() <= 20
+      && isOptionalString(newData().resolution, 2000)
+      && newData().createdAt == request.time;
     }
 
-    function validProfile(uid) {
+
+    // =========================================
+    // LEGACY - USER PROFILE VALIDATION
+    // =========================================
+
+    function validLegacyProfile(uid) {
       return newData().keys().hasAll([
-          'uid', 'id', 'username', 'name', 'email', 'role', 'division', 'nim',
-          'createdAt', 'updatedAt'
-        ])
-        && newData().keys().hasOnly([
-          'uid', 'id', 'username', 'name', 'email', 'role', 'division', 'nim',
-          'createdAt', 'updatedAt'
-        ])
-        && newData().uid == uid
-        && isNonEmptyString(newData().id, 64)
-        && isNonEmptyString(newData().username, 64)
-        && isNonEmptyString(newData().name, 120)
-        && isNonEmptyString(newData().email, 160)
-        && newData().role in ['admin', 'coordinator', 'member']
-        && isOptionalString(newData().division, 120)
-        && isOptionalString(newData().nim, 32)
-        && isTimestamp(newData().createdAt)
-        && newData().updatedAt == request.time;
+        'uid',
+        'id',
+        'username',
+        'name',
+        'email',
+        'role',
+        'division',
+        'nim',
+        'createdAt',
+        'updatedAt'
+      ])
+      && newData().keys().hasOnly([
+        'uid',
+        'id',
+        'username',
+        'name',
+        'email',
+        'role',
+        'division',
+        'nim',
+        'createdAt',
+        'updatedAt'
+      ])
+      && newData().uid == uid
+      && isNonEmptyString(newData().id, 64)
+      && isNonEmptyString(newData().username, 64)
+      && isNonEmptyString(newData().name, 120)
+      && isNonEmptyString(newData().email, 160)
+      && newData().role in [
+        'admin',
+        'coordinator',
+        'member'
+      ]
+      && isOptionalString(newData().division, 120)
+      && isOptionalString(newData().nim, 32)
+      && isTimestamp(newData().createdAt)
+      && newData().updatedAt == request.time;
     }
+
+
+    // =========================================
+    // LEGACY - NOTES VALIDATION (LKM12)
+    // =========================================
 
     function validCatatan() {
       return newData().keys().hasAll([
-          'id', 'judul', 'isi', 'createdAt', 'updatedAt'
-        ])
-        && newData().keys().hasOnly([
-          'id', 'judul', 'isi', 'createdAt', 'updatedAt'
-        ])
-        && isNonEmptyString(newData().id, 64)
-        && isNonEmptyString(newData().judul, 160)
-        && isOptionalString(newData().isi, 5000)
-        && isTimestamp(newData().createdAt)
-        && newData().updatedAt == request.time;
+        'id',
+        'judul',
+        'isi',
+        'createdAt',
+        'updatedAt'
+      ])
+      && newData().keys().hasOnly([
+        'id',
+        'judul',
+        'isi',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isNonEmptyString(newData().id, 64)
+      && isNonEmptyString(newData().judul, 160)
+      && isOptionalString(newData().isi, 5000)
+      && isTimestamp(newData().createdAt)
+      && newData().updatedAt == request.time;
     }
 
-    // Project utama `manajemen_kegiatan`, isolasi per user Firebase.
+
+    // =========================================
+    // LEGACY - USERS COLLECTION
+    // =========================================
+
     match /users/{uid} {
+
       allow read: if isOwner(uid);
-      allow create, update: if isOwner(uid) && validProfile(uid);
+
+      allow create, update: if isOwner(uid)
+        && validLegacyProfile(uid);
+
       allow delete: if false;
 
+
+      // Legacy activities
+
       match /kegiatan/{kegiatanId} {
+
         allow read: if isOwner(uid);
+
         allow create: if isOwner(uid)
           && validKegiatanCommon()
           && newData().createdAt == request.time;
+
         allow update: if isOwner(uid)
           && validKegiatanCommon()
           && newData().createdAt == oldData().createdAt;
+
         allow delete: if isOwner(uid);
       }
 
+
+      // Legacy tasks
+
       match /task/{taskId} {
+
         allow read: if isOwner(uid);
+
         allow create: if isOwner(uid)
           && validTaskCommon()
           && newData().revision == 1
           && newData().createdAt == request.time;
+
         allow update: if isOwner(uid)
           && validTaskCommon()
           && newData().createdAt == oldData().createdAt
-          && (!('revision' in oldData())
-              || newData().revision == oldData().revision + 1);
+          && (
+            !('revision' in oldData())
+            || newData().revision
+              == oldData().revision + 1
+          );
+
         allow delete: if isOwner(uid);
       }
 
+
+      // Legacy sync conflicts
+
       match /conflicts/{conflictId} {
+
         allow read: if isOwner(uid);
-        allow create: if isOwner(uid) && validConflict();
+
+        allow create: if isOwner(uid)
+          && validConflict();
+
         allow update, delete: if false;
       }
 
+
+      // Legacy user preferences
+
       match /preferences/{docId} {
+
         allow read: if isOwner(uid);
-        allow write: if isOwner(uid)
-          && newData().keys().hasAll(['reminderEnabled', 'updatedAt'])
-          && newData().keys().hasOnly(['reminderEnabled', 'updatedAt'])
+
+        allow create, update: if isOwner(uid)
+          && newData().keys().hasAll([
+            'reminderEnabled',
+            'updatedAt'
+          ])
+          && newData().keys().hasOnly([
+            'reminderEnabled',
+            'updatedAt'
+          ])
           && newData().reminderEnabled is bool
           && newData().updatedAt == request.time;
+
+        allow delete: if false;
       }
 
-      // Struktur ketat LKM12: users/{uid}/catatan/{idCatatan}
+
+      // Legacy notes - LKM12
+
       match /catatan/{idCatatan} {
+
         allow read: if isOwner(uid);
+
         allow create: if isOwner(uid)
           && validCatatan()
           && newData().createdAt == request.time;
+
         allow update: if isOwner(uid)
           && validCatatan()
           && newData().createdAt == oldData().createdAt;
+
         allow delete: if isOwner(uid);
       }
     }
+
+
+    // =========================================
+    // DEFAULT SECURITY - DENY UNKNOWN PATHS
+    // =========================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
   }
 }
