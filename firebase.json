@@ -27,6 +27,7 @@
     }
   },
 
+
   "hosting": {
     "target": "orvia",
     "public": "build/web",
@@ -34,6 +35,17 @@
       "firebase.json",
       "**/.*",
       "**/node_modules/**"
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, max-age=0, must-revalidate"
+          }
+        ]
+      }
     ],
     "rewrites": [
       {
@@ -44,3 +56,5 @@
   }
 
 }
+
+
