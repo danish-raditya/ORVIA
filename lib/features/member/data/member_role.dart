@@ -1,4 +1,3 @@
-
 enum MemberRole {
   admin,
   coordinator,

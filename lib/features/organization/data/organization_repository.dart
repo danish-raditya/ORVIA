@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -12,8 +11,7 @@ class OrganizationRepository {
   OrganizationRepository({
     FirebaseFirestore? firestore,
     FirebaseAuth? auth,
-  }) : _firestore =
-      firestore ?? FirebaseFirestore.instance,
+  })  : _firestore = firestore ?? FirebaseFirestore.instance,
         _auth = auth ?? FirebaseAuth.instance;
 
   String get _currentUid {
@@ -26,12 +24,10 @@ class OrganizationRepository {
     return user.uid;
   }
 
-  CollectionReference<Map<String, dynamic>>
-  get _organizations =>
+  CollectionReference<Map<String, dynamic>> get _organizations =>
       _firestore.collection('organizations');
 
-  CollectionReference<Map<String, dynamic>>
-  _memberships(String uid) {
+  CollectionReference<Map<String, dynamic>> _memberships(String uid) {
     return _firestore
         .collection('memberships')
         .doc(uid)
@@ -47,8 +43,7 @@ class OrganizationRepository {
     final cleanName = name.trim();
     final cleanDescription = description.trim();
 
-    if (cleanName.length < 3 ||
-        cleanName.length > 100) {
+    if (cleanName.length < 3 || cleanName.length > 100) {
       throw ArgumentError(
         'Nama organisasi harus 3–100 karakter.',
       );
@@ -62,12 +57,9 @@ class OrganizationRepository {
 
     final organizationRef = _organizations.doc();
 
-    final memberRef = organizationRef
-        .collection('members')
-        .doc(uid);
+    final memberRef = organizationRef.collection('members').doc(uid);
 
-    final membershipRef = _memberships(uid)
-        .doc(organizationRef.id);
+    final membershipRef = _memberships(uid).doc(organizationRef.id);
 
     final organization = OrganizationModel(
       id: organizationRef.id,
@@ -103,18 +95,14 @@ class OrganizationRepository {
   Stream<List<String>> watchOrganizationIds() {
     final uid = _currentUid;
 
-    return _memberships(uid)
-        .snapshots()
-        .map(
-          (snapshot) => snapshot.docs
-          .map((document) => document.id)
-          .toList(),
-    );
+    return _memberships(uid).snapshots().map(
+          (snapshot) => snapshot.docs.map((document) => document.id).toList(),
+        );
   }
 
   Stream<OrganizationModel> watchOrganization(
-      String organizationId,
-      ) {
+    String organizationId,
+  ) {
     return _organizations
         .doc(organizationId)
         .snapshots()
@@ -122,8 +110,8 @@ class OrganizationRepository {
   }
 
   Stream<MemberRole> watchMyRole(
-      String organizationId,
-      ) {
+    String organizationId,
+  ) {
     final uid = _currentUid;
 
     return _organizations

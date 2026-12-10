@@ -4,9 +4,9 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // =========================================
+    // ====================================================
     // ORVIA - AUTHENTICATION HELPERS
-    // =========================================
+    // ====================================================
 
     function signedIn() {
       return request.auth != null;
@@ -30,8 +30,10 @@ service cloud.firestore {
 
     function isOptionalString(value, maxLength) {
       return value == null
-        || (value is string
-          && value.size() <= maxLength);
+        || (
+          value is string
+          && value.size() <= maxLength
+        );
     }
 
     function isTimestamp(value) {
@@ -47,9 +49,9 @@ service cloud.firestore {
     }
 
 
-    // =========================================
-    // ORVIA - NEW USER PROFILE VALIDATION
-    // =========================================
+    // ====================================================
+    // ORVIA - USER PROFILE VALIDATION
+    // ====================================================
 
     function isValidProfile(data, uid) {
       return data.keys().hasAll([
@@ -87,9 +89,9 @@ service cloud.firestore {
     }
 
 
-    // =========================================
-    // ORVIA - NEW PROFILES COLLECTION
-    // =========================================
+    // ====================================================
+    // ORVIA - PROFILES COLLECTION
+    // ====================================================
 
     match /profiles/{uid} {
 
@@ -120,9 +122,584 @@ service cloud.firestore {
     }
 
 
-    // =========================================
+    // ====================================================
+    // ORVIA - ORGANIZATION PATH HELPERS
+    // ====================================================
+
+    function orgPath(orgId) {
+      return /databases/$(database)/documents/organizations/$(orgId);
+    }
+
+    function memberPath(orgId, uid) {
+      return /databases/$(database)/documents/organizations/$(orgId)/members/$(uid);
+    }
+
+    function membershipPath(uid, orgId) {
+      return /databases/$(database)/documents/memberships/$(uid)/organizations/$(orgId);
+    }
+
+    function hasProfile(uid) {
+      return exists(
+        /databases/$(database)/documents/profiles/$(uid)
+      );
+    }
+
+
+    // ====================================================
+    // ORVIA - ROLE BASED ACCESS CONTROL
+    // ====================================================
+
+    function isOrgMember(orgId) {
+      return signedIn()
+        && exists(
+          memberPath(orgId, request.auth.uid)
+        );
+    }
+
+    function isOrgAdmin(orgId) {
+      return isOrgMember(orgId)
+        && get(
+          memberPath(orgId, request.auth.uid)
+        ).data.role == 'admin';
+    }
+
+    function isOrgCoordinator(orgId) {
+      return isOrgMember(orgId)
+        && get(
+          memberPath(orgId, request.auth.uid)
+        ).data.role == 'coordinator';
+    }
+
+    function isOrgRegularMember(orgId) {
+      return isOrgMember(orgId)
+        && get(
+          memberPath(orgId, request.auth.uid)
+        ).data.role == 'member';
+    }
+
+
+    // ====================================================
+    // ORVIA - DIVISION ACCESS HELPERS
+    // ====================================================
+
+    function myDivision(orgId) {
+      return get(
+        memberPath(orgId, request.auth.uid)
+      ).data.divisionId;
+    }
+
+    function coordinatorCanManageDivision(
+      orgId,
+      divisionId
+    ) {
+      return isOrgCoordinator(orgId)
+        && myDivision(orgId) is string
+        && myDivision(orgId).size() > 0
+        && divisionId == myDivision(orgId);
+    }
+
+    function canManageTask(orgId, divisionId) {
+      return isOrgAdmin(orgId)
+        || coordinatorCanManageDivision(
+          orgId,
+          divisionId
+        );
+    }
+
+
+    // ====================================================
+    // ORVIA - ORGANIZATION VALIDATION
+    // ====================================================
+
+    function validOrganization(data) {
+      return data.keys().hasAll([
+        'name',
+        'description',
+        'ownerId',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'name',
+        'description',
+        'ownerId',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.name is string
+      && data.name.size() >= 3
+      && data.name.size() <= 100
+      && data.description is string
+      && data.description.size() <= 500
+      && data.ownerId is string
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+
+    // ====================================================
+    // ORVIA - ORGANIZATION MEMBER VALIDATION
+    // ====================================================
+
+    function validOrganizationMember(data, uid) {
+      return data.keys().hasAll([
+        'uid',
+        'role',
+        'divisionId',
+        'joinedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'role',
+        'divisionId',
+        'joinedAt'
+      ])
+      && data.uid == uid
+      && data.role in [
+        'admin',
+        'coordinator',
+        'member'
+      ]
+      && (
+        data.divisionId == null
+        || data.divisionId is string
+      )
+      && data.joinedAt is timestamp;
+    }
+
+
+    // ====================================================
+    // ORVIA - MEMBERSHIP INDEX VALIDATION
+    // ====================================================
+
+    function validMembership(data, orgId) {
+      return data.keys().hasAll([
+        'organizationId',
+        'joinedAt'
+      ])
+      && data.keys().hasOnly([
+        'organizationId',
+        'joinedAt'
+      ])
+      && data.organizationId == orgId
+      && data.joinedAt is timestamp;
+    }
+
+
+    // ====================================================
+    // ORVIA - TASK ASSIGNEE VALIDATION
+    // ====================================================
+
+
+    function validTaskAssignee(orgId, data) {
+      return (
+        exists(
+            memberPath(orgId, data.assigneeId)
+        )
+        && get(
+          memberPath(orgId, data.assigneeId)
+      ).data.divisionId == data.divisionId
+      )
+        || (
+          exists(
+              memberRecordPath(orgId, data.assigneeId)
+          )
+          && get(
+            memberRecordPath(orgId, data.assigneeId)
+        ).data.divisionId == data.divisionId
+        );
+    }
+
+
+
+    // ====================================================
+    // ORVIA - TASK VALIDATION
+    // ====================================================
+
+    function validOrganizationTask(data) {
+      return data.keys().hasAll([
+        'title',
+        'description',
+        'assigneeId',
+        'divisionId',
+        'priority',
+        'status',
+        'deadline',
+        'createdBy',
+        'createdAt',
+        'updatedAt',
+        'completedAt'
+      ])
+      && data.keys().hasOnly([
+        'title',
+        'description',
+        'assigneeId',
+        'divisionId',
+        'priority',
+        'status',
+        'deadline',
+        'createdBy',
+        'createdAt',
+        'updatedAt',
+        'completedAt'
+      ])
+
+      // Task title
+
+      && data.title is string
+      && data.title.size() >= 3
+      && data.title.size() <= 150
+
+      // Task description
+
+      && data.description is string
+      && data.description.size() <= 2000
+
+      // Assignee
+
+      && data.assigneeId is string
+      && data.assigneeId.size() > 0
+
+      // Division can be null
+
+      && (
+        data.divisionId == null
+        || data.divisionId is string
+      )
+
+      // Priority
+
+      && data.priority in [
+        'low',
+        'medium',
+        'high'
+      ]
+
+      // Task status
+
+      && data.status in [
+        'todo',
+        'inProgress',
+        'completed'
+      ]
+
+      // Deadline can be null
+
+      && (
+        data.deadline == null
+        || data.deadline is timestamp
+      )
+
+      // Creator and timestamps
+
+      && data.createdBy is string
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp
+
+      // Completion timestamp validation
+
+      && (
+        (
+          data.status == 'completed'
+          && data.completedAt is timestamp
+        )
+        ||
+        (
+          data.status != 'completed'
+          && data.completedAt == null
+        )
+      );
+    }
+
+
+    // ====================================================
+    // ORVIA - ORGANIZATIONS COLLECTION
+    // ====================================================
+
+    match /organizations/{orgId} {
+
+      // Only organization members can read.
+
+      allow get: if isOrgMember(orgId);
+
+      allow list: if false;
+
+
+      // Create organization.
+      // Creator automatically becomes administrator.
+
+      allow create: if signedIn()
+        && hasProfile(request.auth.uid)
+        && validOrganization(newData())
+        && newData().ownerId == request.auth.uid
+        && newData().createdAt == request.time
+        && newData().updatedAt == request.time
+        && getAfter(
+          memberPath(orgId, request.auth.uid)
+        ).data.role == 'admin'
+        && getAfter(
+          membershipPath(request.auth.uid, orgId)
+        ).data.organizationId == orgId;
+
+
+      // Only administrator can update organization.
+
+      allow update: if isOrgAdmin(orgId)
+        && validOrganization(newData())
+        && newData()
+          .diff(oldData())
+          .affectedKeys()
+          .hasOnly([
+            'name',
+            'description',
+            'updatedAt'
+          ])
+        && newData().updatedAt == request.time;
+
+
+      // Organization deletion is disabled for now.
+
+      allow delete: if false;
+
+
+      // ==================================================
+      // ORVIA - ORGANIZATION MEMBERS
+      // ==================================================
+
+      match /members/{uid} {
+
+        allow read: if isOrgMember(orgId);
+
+
+        // Create administrator membership
+        // together with organization creation.
+
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && !exists(orgPath(orgId))
+          && getAfter(
+            orgPath(orgId)
+          ).data.ownerId == uid
+          && validOrganizationMember(newData(), uid)
+          && newData().role == 'admin'
+          && newData().divisionId == null
+          && newData().joinedAt == request.time;
+
+
+        // Locked until Member Management is implemented.
+
+        allow update: if false;
+
+        allow delete: if false;
+      }
+    }
+
+
+    // ====================================================
+    // ORVIA - USER MEMBERSHIPS INDEX
+    // ====================================================
+
+    match /memberships/{uid}/organizations/{orgId} {
+
+      // Users can only read their own memberships.
+
+      allow read: if isOwner(uid);
+
+
+      // Create membership index atomically.
+
+      allow create: if isOwner(uid)
+        && !exists(orgPath(orgId))
+        && getAfter(
+          orgPath(orgId)
+        ).data.ownerId == uid
+        && getAfter(
+          memberPath(orgId, uid)
+        ).data.role == 'admin'
+        && validMembership(newData(), orgId)
+        && newData().joinedAt == request.time;
+
+
+      // Locked until invitation system is implemented.
+
+      allow update: if false;
+
+      allow delete: if false;
+    }
+
+
+    // ====================================================
+    // ORVIA - TASK MANAGEMENT COLLECTION
+    // ====================================================
+
+    match /organizations/{orgId}/tasks/{taskId} {
+
+      // ==================================================
+      // READ TASK
+      // ==================================================
+      //
+      // Administrator: all organization tasks.
+      // Coordinator: tasks within own division.
+      // Member: assigned tasks only.
+      //
+
+      allow read: if isOrgMember(orgId)
+        && (
+          isOrgAdmin(orgId)
+          ||
+          coordinatorCanManageDivision(
+            orgId,
+            resource.data.divisionId
+          )
+          ||
+          (
+            isOrgRegularMember(orgId)
+            && resource.data.assigneeId
+                == request.auth.uid
+          )
+        );
+
+
+      // ==================================================
+      // CREATE TASK
+      // ==================================================
+      //
+      // Administrator can create organization tasks.
+      // Coordinator can create tasks in own division.
+      // Member cannot create tasks.
+      //
+
+      allow create: if signedIn()
+        && validOrganizationTask(newData())
+        && canManageTask(
+          orgId,
+          newData().divisionId
+        )
+        && validTaskAssignee(
+          orgId,
+          newData()
+        )
+        && newData().createdBy == request.auth.uid
+        && newData().status == 'todo'
+        && newData().completedAt == null
+        && newData().createdAt == request.time
+        && newData().updatedAt == request.time;
+
+
+      // ==================================================
+      // UPDATE TASK
+      // ==================================================
+      //
+      // Admin and coordinator can manage task details.
+      // Members can only update their assigned task status.
+      //
+
+      allow update: if signedIn()
+        && validOrganizationTask(newData())
+
+        // Creator cannot be modified.
+
+        && newData().createdBy
+            == oldData().createdBy
+
+        // Creation timestamp cannot be modified.
+
+        && newData().createdAt
+            == oldData().createdAt
+
+        && newData().updatedAt == request.time
+
+        && (
+
+          // ADMINISTRATOR AND COORDINATOR ACCESS
+
+          (
+            canManageTask(
+              orgId,
+              oldData().divisionId
+            )
+            && canManageTask(
+              orgId,
+              newData().divisionId
+            )
+            && (
+              newData()
+                .diff(oldData())
+                .affectedKeys()
+                .hasOnly([
+                  'status',
+                  'completedAt',
+                  'updatedAt'
+                ])
+              ||
+              validTaskAssignee(
+                orgId,
+                newData()
+              )
+            )
+          )
+
+          ||
+
+          // REGULAR MEMBER ACCESS
+
+          (
+            isOrgRegularMember(orgId)
+            && oldData().assigneeId
+                == request.auth.uid
+            && newData()
+              .diff(oldData())
+              .affectedKeys()
+              .hasOnly([
+                'status',
+                'completedAt',
+                'updatedAt'
+              ])
+          )
+        )
+
+        // Validate completion timestamp.
+
+        && (
+          (
+            newData().status == 'completed'
+            && (
+              newData().completedAt == request.time
+              ||
+              (
+                oldData().status == 'completed'
+                && newData().completedAt
+                    == oldData().completedAt
+              )
+            )
+          )
+          ||
+          (
+            newData().status != 'completed'
+            && newData().completedAt == null
+          )
+        );
+
+
+      // ==================================================
+      // DELETE TASK
+      // ==================================================
+      //
+      // Administrator can delete organization tasks.
+      // Coordinator can delete own division tasks.
+      // Member cannot delete tasks.
+      //
+
+      allow delete: if canManageTask(
+        orgId,
+        resource.data.divisionId
+      );
+    }
+
+
+    // ====================================================
     // LEGACY - ACTIVITY VALIDATION
-    // =========================================
+    // ====================================================
 
     function validKegiatanCommon() {
       return newData().keys().hasAll([
@@ -141,18 +718,27 @@ service cloud.firestore {
         'createdAt',
         'updatedAt'
       ])
-      && isNonEmptyString(newData().id, 64)
-      && isNonEmptyString(newData().name, 120)
-      && isOptionalString(newData().description, 2000)
+      && isNonEmptyString(
+        newData().id,
+        64
+      )
+      && isNonEmptyString(
+        newData().name,
+        120
+      )
+      && isOptionalString(
+        newData().description,
+        2000
+      )
       && isTimestamp(newData().eventDate)
       && isTimestamp(newData().createdAt)
       && newData().updatedAt == request.time;
     }
 
 
-    // =========================================
+    // ====================================================
     // LEGACY - TASK VALIDATION
-    // =========================================
+    // ====================================================
 
     function validTaskCommon() {
       return newData().keys().hasAll([
@@ -185,11 +771,26 @@ service cloud.firestore {
         'createdAt',
         'updatedAt'
       ])
-      && isNonEmptyString(newData().id, 64)
-      && isNonEmptyString(newData().activityId, 64)
-      && isNonEmptyString(newData().title, 160)
-      && isOptionalString(newData().note, 2000)
-      && isOptionalString(newData().assignee, 120)
+      && isNonEmptyString(
+        newData().id,
+        64
+      )
+      && isNonEmptyString(
+        newData().activityId,
+        64
+      )
+      && isNonEmptyString(
+        newData().title,
+        160
+      )
+      && isOptionalString(
+        newData().note,
+        2000
+      )
+      && isOptionalString(
+        newData().assignee,
+        120
+      )
       && (
         newData().deadline == null
         || isTimestamp(newData().deadline)
@@ -217,9 +818,9 @@ service cloud.firestore {
     }
 
 
-    // =========================================
+    // ====================================================
     // LEGACY - CONFLICT VALIDATION
-    // =========================================
+    // ====================================================
 
     function validConflict() {
       return newData().keys().hasAll([
@@ -244,9 +845,18 @@ service cloud.firestore {
         'resolution',
         'createdAt'
       ])
-      && isNonEmptyString(newData().taskId, 64)
-      && isNonEmptyString(newData().taskTitle, 160)
-      && isNonEmptyString(newData().activityId, 64)
+      && isNonEmptyString(
+        newData().taskId,
+        64
+      )
+      && isNonEmptyString(
+        newData().taskTitle,
+        160
+      )
+      && isNonEmptyString(
+        newData().activityId,
+        64
+      )
       && newData().localRevision is int
       && newData().localRevision >= 1
       && newData().remoteRevision is int
@@ -255,14 +865,17 @@ service cloud.firestore {
       && newData().resolvedRevision >= 1
       && newData().fields is list
       && newData().fields.size() <= 20
-      && isOptionalString(newData().resolution, 2000)
+      && isOptionalString(
+        newData().resolution,
+        2000
+      )
       && newData().createdAt == request.time;
     }
 
 
-    // =========================================
+    // ====================================================
     // LEGACY - USER PROFILE VALIDATION
-    // =========================================
+    // ====================================================
 
     function validLegacyProfile(uid) {
       return newData().keys().hasAll([
@@ -290,25 +903,43 @@ service cloud.firestore {
         'updatedAt'
       ])
       && newData().uid == uid
-      && isNonEmptyString(newData().id, 64)
-      && isNonEmptyString(newData().username, 64)
-      && isNonEmptyString(newData().name, 120)
-      && isNonEmptyString(newData().email, 160)
+      && isNonEmptyString(
+        newData().id,
+        64
+      )
+      && isNonEmptyString(
+        newData().username,
+        64
+      )
+      && isNonEmptyString(
+        newData().name,
+        120
+      )
+      && isNonEmptyString(
+        newData().email,
+        160
+      )
       && newData().role in [
         'admin',
         'coordinator',
         'member'
       ]
-      && isOptionalString(newData().division, 120)
-      && isOptionalString(newData().nim, 32)
+      && isOptionalString(
+        newData().division,
+        120
+      )
+      && isOptionalString(
+        newData().nim,
+        32
+      )
       && isTimestamp(newData().createdAt)
       && newData().updatedAt == request.time;
     }
 
 
-    // =========================================
-    // LEGACY - NOTES VALIDATION (LKM12)
-    // =========================================
+    // ====================================================
+    // LEGACY - NOTES VALIDATION
+    // ====================================================
 
     function validCatatan() {
       return newData().keys().hasAll([
@@ -325,17 +956,26 @@ service cloud.firestore {
         'createdAt',
         'updatedAt'
       ])
-      && isNonEmptyString(newData().id, 64)
-      && isNonEmptyString(newData().judul, 160)
-      && isOptionalString(newData().isi, 5000)
+      && isNonEmptyString(
+        newData().id,
+        64
+      )
+      && isNonEmptyString(
+        newData().judul,
+        160
+      )
+      && isOptionalString(
+        newData().isi,
+        5000
+      )
       && isTimestamp(newData().createdAt)
       && newData().updatedAt == request.time;
     }
 
 
-    // =========================================
+    // ====================================================
     // LEGACY - USERS COLLECTION
-    // =========================================
+    // ====================================================
 
     match /users/{uid} {
 
@@ -347,7 +987,9 @@ service cloud.firestore {
       allow delete: if false;
 
 
-      // Legacy activities
+      // ==================================================
+      // LEGACY - ACTIVITIES
+      // ==================================================
 
       match /kegiatan/{kegiatanId} {
 
@@ -359,13 +1001,16 @@ service cloud.firestore {
 
         allow update: if isOwner(uid)
           && validKegiatanCommon()
-          && newData().createdAt == oldData().createdAt;
+          && newData().createdAt
+            == oldData().createdAt;
 
         allow delete: if isOwner(uid);
       }
 
 
-      // Legacy tasks
+      // ==================================================
+      // LEGACY - TASKS
+      // ==================================================
 
       match /task/{taskId} {
 
@@ -378,7 +1023,8 @@ service cloud.firestore {
 
         allow update: if isOwner(uid)
           && validTaskCommon()
-          && newData().createdAt == oldData().createdAt
+          && newData().createdAt
+            == oldData().createdAt
           && (
             !('revision' in oldData())
             || newData().revision
@@ -389,7 +1035,9 @@ service cloud.firestore {
       }
 
 
-      // Legacy sync conflicts
+      // ==================================================
+      // LEGACY - SYNC CONFLICTS
+      // ==================================================
 
       match /conflicts/{conflictId} {
 
@@ -398,11 +1046,15 @@ service cloud.firestore {
         allow create: if isOwner(uid)
           && validConflict();
 
-        allow update, delete: if false;
+        allow update: if false;
+
+        allow delete: if false;
       }
 
 
-      // Legacy user preferences
+      // ==================================================
+      // LEGACY - PREFERENCES
+      // ==================================================
 
       match /preferences/{docId} {
 
@@ -424,7 +1076,9 @@ service cloud.firestore {
       }
 
 
-      // Legacy notes - LKM12
+      // ==================================================
+      // LEGACY - NOTES
+      // ==================================================
 
       match /catatan/{idCatatan} {
 
@@ -436,54 +1090,114 @@ service cloud.firestore {
 
         allow update: if isOwner(uid)
           && validCatatan()
-          && newData().createdAt == oldData().createdAt;
+          && newData().createdAt
+            == oldData().createdAt;
 
         allow delete: if isOwner(uid);
       }
     }
 
 
-    // =========================================
-    // DEFAULT SECURITY - DENY UNKNOWN PATHS
-    // =========================================
+    // ====================================================
+    // ORVIA - PENAMBAHAN ANGGOTA OLEH ADMIN
+    // ====================================================
 
-    // ORVIA ORGANIZATION SECURITY
-
-    function orgPath(orgId) {
-      return /databases/$(database)/documents/organizations/$(orgId);
+    function validNewMember(data, uid) {
+      return data.keys().hasAll([
+        'uid',
+        'fullName',
+        'role',
+        'divisionId',
+        'joinedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'fullName',
+        'role',
+        'divisionId',
+        'joinedAt'
+      ])
+      && data.uid == uid
+      && data.fullName is string
+      && data.fullName.size() >= 3
+      && data.fullName.size() <= 100
+      && data.role in [
+        'coordinator',
+        'member'
+      ]
+      && (
+        data.divisionId == null
+        || (
+          data.divisionId is string
+          && data.divisionId.size() > 0
+          && data.divisionId.size() <= 100
+        )
+      )
+      && data.joinedAt == request.time;
     }
 
-    function memberPath(orgId, uid) {
-      return /databases/$(database)/documents/organizations/$(orgId)/members/$(uid);
+    match /organizations/{orgId}/members/{uid} {
+
+      allow create: if isOrgAdmin(orgId)
+        && request.auth.uid != uid
+        && hasProfile(uid)
+        && !exists(
+          membershipPath(uid, orgId)
+        )
+        && validNewMember(
+          request.resource.data,
+          uid
+        )
+        && getAfter(
+          membershipPath(uid, orgId)
+        ).data.organizationId == orgId
+        && getAfter(
+          membershipPath(uid, orgId)
+        ).data.joinedAt == request.time;
     }
 
-    function membershipPath(uid, orgId) {
-      return /databases/$(database)/documents/memberships/$(uid)/organizations/$(orgId);
+    match /memberships/{uid}/organizations/{orgId} {
+
+      allow create: if isOrgAdmin(orgId)
+        && request.auth.uid != uid
+        && hasProfile(uid)
+        && !exists(
+          memberPath(orgId, uid)
+        )
+        && validMembership(
+          request.resource.data,
+          orgId
+        )
+        && request.resource.data.joinedAt
+            == request.time
+        && validNewMember(
+          getAfter(
+            memberPath(orgId, uid)
+          ).data,
+          uid
+        );
     }
 
-    function isOrgMember(orgId) {
-      return signedIn()
-        && exists(memberPath(orgId, request.auth.uid));
+    // ====================================================
+    // ORVIA - DIVISION SECURITY
+    // ====================================================
+
+    function divisionPath(orgId, divisionId) {
+      return /databases/$(database)/documents/organizations/$(orgId)/divisions/$(divisionId);
     }
 
-    function isOrgAdmin(orgId) {
-      return isOrgMember(orgId)
-        && get(memberPath(orgId, request.auth.uid))
-            .data.role == 'admin';
-    }
-
-    function validOrganization(data) {
+    function validDivision(data) {
       return data.keys().hasAll([
         'name',
         'description',
-        'ownerId',
+        'createdBy',
         'createdAt',
         'updatedAt'
       ])
       && data.keys().hasOnly([
         'name',
         'description',
-        'ownerId',
+        'createdBy',
         'createdAt',
         'updatedAt'
       ])
@@ -492,32 +1206,26 @@ service cloud.firestore {
       && data.name.size() <= 100
       && data.description is string
       && data.description.size() <= 500
-      && data.ownerId is string
+      && data.createdBy is string
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }
 
-    match /organizations/{orgId} {
+    match /organizations/{orgId}/divisions/{divisionId} {
 
-      allow get: if isOrgMember(orgId);
+      allow read: if isOrgMember(orgId);
 
-      allow list: if false;
-
-      allow create: if signedIn()
-        && exists(
-          /databases/$(database)/documents/profiles/$(request.auth.uid)
-        )
-        && validOrganization(request.resource.data)
-        && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time
-        && getAfter(memberPath(orgId, request.auth.uid))
-            .data.role == 'admin'
-        && getAfter(membershipPath(request.auth.uid, orgId))
-            .data.organizationId == orgId;
+      allow create: if isOrgAdmin(orgId)
+        && validDivision(request.resource.data)
+        && request.resource.data.createdBy
+            == request.auth.uid
+        && request.resource.data.createdAt
+            == request.time
+        && request.resource.data.updatedAt
+            == request.time;
 
       allow update: if isOrgAdmin(orgId)
-        && validOrganization(request.resource.data)
+        && validDivision(request.resource.data)
         && request.resource.data.diff(resource.data)
             .affectedKeys()
             .hasOnly([
@@ -525,60 +1233,464 @@ service cloud.firestore {
               'description',
               'updatedAt'
             ])
-        && request.resource.data.updatedAt == request.time;
+        && request.resource.data.updatedAt
+            == request.time;
 
       allow delete: if false;
-
-      match /members/{uid} {
-
-        allow read: if isOrgMember(orgId);
-
-        allow create: if signedIn()
-          && request.auth.uid == uid
-          && !exists(orgPath(orgId))
-          && getAfter(orgPath(orgId)).data.ownerId == uid
-          && request.resource.data.keys().hasAll([
-            'uid',
-            'role',
-            'divisionId',
-            'joinedAt'
-          ])
-          && request.resource.data.keys().hasOnly([
-            'uid',
-            'role',
-            'divisionId',
-            'joinedAt'
-          ])
-          && request.resource.data.uid == uid
-          && request.resource.data.role == 'admin'
-          && request.resource.data.divisionId == null
-          && request.resource.data.joinedAt == request.time;
-
-        allow update, delete: if false;
-      }
     }
 
-    match /memberships/{uid}/organizations/{orgId} {
+    // ====================================================
+    // ORVIA - MEMBER DIVISION ASSIGNMENT
+    // ====================================================
 
-      allow read: if isOwner(uid);
+    match /organizations/{orgId}/members/{uid} {
 
-      allow create: if isOwner(uid)
-        && !exists(orgPath(orgId))
-        && getAfter(orgPath(orgId)).data.ownerId == uid
-        && getAfter(memberPath(orgId, uid)).data.role == 'admin'
-        && request.resource.data.keys().hasAll([
-          'organizationId',
-          'joinedAt'
+      allow update: if isOrgAdmin(orgId)
+        && resource.data.role in [
+          'coordinator',
+          'member'
+        ]
+        && request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasOnly(['divisionId'])
+        && request.resource.data.divisionId is string
+        && request.resource.data.divisionId.size() > 0
+        && exists(
+          divisionPath(
+            orgId,
+            request.resource.data.divisionId
+          )
+        );
+    }
+
+    // ====================================================
+    // ORVIA - ACTIVITY SECURITY
+    // ====================================================
+
+    function validOrganizationActivity(data) {
+      return data.keys().hasAll([
+        'name',
+        'description',
+        'location',
+        'divisionId',
+        'startAt',
+        'endAt',
+        'createdBy',
+        'createdAt',
+        'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'name',
+          'description',
+          'location',
+          'divisionId',
+          'startAt',
+          'endAt',
+          'createdBy',
+          'createdAt',
+          'updatedAt'
         ])
-        && request.resource.data.keys().hasOnly([
-          'organizationId',
-          'joinedAt'
+        && data.name is string
+        && data.name.size() >= 3
+        && data.name.size() <= 150
+        && data.description is string
+        && data.description.size() <= 2000
+        && data.location is string
+        && data.location.size() <= 200
+        && (
+          data.divisionId == null
+          || data.divisionId is string
+        )
+        && data.startAt is timestamp
+        && data.endAt is timestamp
+        && data.endAt > data.startAt
+        && data.createdBy is string
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function validActivityDivision(orgId, data) {
+      return data.divisionId == null
+        || (
+          data.divisionId is string
+          && data.divisionId.size() > 0
+          && exists(
+            divisionPath(orgId, data.divisionId)
+        )
+        );
+    }
+
+    function canManageActivity(orgId, divisionId) {
+      return isOrgAdmin(orgId)
+        || coordinatorCanManageDivision(
+            orgId,
+            divisionId
+        );
+    }
+
+    match /organizations/{orgId}/activities/{activityId} {
+
+      allow read: if isOrgMember(orgId)
+        && (
+          isOrgAdmin(orgId)
+          || resource.data.divisionId == null
+          || (
+          myDivision(orgId) is string
+          && resource.data.divisionId
+        == myDivision(orgId)
+        )
+        );
+
+      allow create: if signedIn()
+        && validOrganizationActivity(
+            request.resource.data
+        )
+        && validActivityDivision(
+            orgId,
+            request.resource.data
+        )
+        && canManageActivity(
+            orgId,
+            request.resource.data.divisionId
+        )
+        && request.resource.data.createdBy
+        == request.auth.uid
+        && request.resource.data.createdAt
+        == request.time
+        && request.resource.data.updatedAt
+        == request.time;
+
+      allow update: if signedIn()
+        && validOrganizationActivity(
+            request.resource.data
+        )
+        && validActivityDivision(
+            orgId,
+            request.resource.data
+        )
+        && canManageActivity(
+            orgId,
+            resource.data.divisionId
+        )
+        && canManageActivity(
+            orgId,
+            request.resource.data.divisionId
+        )
+        && request.resource.data.diff(resource.data)
+        .affectedKeys()
+        .hasOnly([
+          'name',
+          'description',
+          'location',
+          'divisionId',
+          'startAt',
+          'endAt',
+          'updatedAt'
         ])
-        && request.resource.data.organizationId == orgId
-        && request.resource.data.joinedAt == request.time;
+        && request.resource.data.updatedAt
+        == request.time;
+
+      allow delete: if canManageActivity(
+          orgId,
+          resource.data.divisionId
+      );
+    }
+
+    // ====================================================
+    // ORVIA - ANGGOTA TANPA AKUN
+    // ====================================================
+
+    function memberRecordPath(orgId, recordId) {
+      return /databases/$(database)/documents/organizations/$(orgId)/member_records/$(recordId);
+    }
+
+    function validMemberRecord(orgId, recordId, data) {
+      return data.keys().hasAll([
+        'fullName',
+        'nim',
+        'role',
+        'divisionId',
+        'linkedUid',
+        'createdAt',
+        'updatedAt'
+      ])
+        && data.keys().hasOnly([
+          'fullName',
+          'nim',
+          'role',
+          'divisionId',
+          'linkedUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.fullName is string
+        && data.fullName.size() >= 3
+        && data.fullName.size() <= 100
+        && data.nim is string
+        && data.nim.matches('^[0-9]{3,30}$')
+        && recordId == 'record_' + data.nim
+        && data.role in [
+          'member',
+          'coordinator'
+        ]
+        && (
+          data.divisionId == null
+          || (
+          data.divisionId is string
+          && exists(
+            divisionPath(orgId, data.divisionId)
+        )
+        )
+        )
+        && data.linkedUid == null
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /organizations/{orgId}/member_records/{recordId} {
+
+      allow read: if isOrgAdmin(orgId)
+        || coordinatorCanManageDivision(
+            orgId,
+            resource.data.divisionId
+        );
+
+      allow create: if isOrgAdmin(orgId)
+        && validMemberRecord(
+            orgId,
+            recordId,
+            request.resource.data
+        )
+        && request.resource.data.createdAt
+        == request.time
+        && request.resource.data.updatedAt
+        == request.time;
+
+      allow update: if isOrgAdmin(orgId)
+        && validMemberRecord(
+            orgId,
+            recordId,
+            request.resource.data
+        )
+        && request.resource.data.diff(resource.data)
+        .affectedKeys()
+        .hasOnly([
+          'fullName',
+          'role',
+          'divisionId',
+          'updatedAt'
+        ])
+        && request.resource.data.updatedAt
+        == request.time;
+
+      allow delete: if false;
+    }
+
+    // ====================================================
+    // ORVIA - ACCOUNT LINK SECURITY
+    // ====================================================
+
+    function accountLinkPath(orgId, uid) {
+      return /databases/$(database)/documents/organizations/$(orgId)/account_links/$(uid);
+    }
+
+    function accountProfilePath(uid) {
+      return /databases/$(database)/documents/profiles/$(uid);
+    }
+
+    function validAccountLink(orgId, uid, data) {
+      let record = getAfter(
+          memberRecordPath(orgId, data.recordId)
+      ).data;
+
+      let member = getAfter(
+          memberPath(orgId, uid)
+      ).data;
+
+      let profile = get(
+          accountProfilePath(uid)
+      ).data;
+
+      return data.keys().hasAll([
+        'recordId',
+        'linkedAt'
+      ])
+        && data.keys().hasOnly([
+          'recordId',
+          'linkedAt'
+        ])
+        && data.recordId is string
+        && data.recordId.matches('^record_[0-9]{3,30}$')
+        && data.linkedAt == request.time
+        && record.linkedUid == uid
+        && profile.nim == record.nim
+        && member.uid == uid
+        && member.role == record.role
+        && member.divisionId == record.divisionId
+        && member.role in [
+          'member',
+          'coordinator'
+        ]
+        && getAfter(
+            membershipPath(uid, orgId)
+        ).data.organizationId == orgId;
+    }
+
+    match /organizations/{orgId}/account_links/{uid} {
+
+      allow get: if isOrgAdmin(orgId)
+        || (
+          isOrgMember(orgId)
+          && request.auth.uid == uid
+        );
+
+      allow list: if isOrgAdmin(orgId);
+
+      allow create: if isOrgAdmin(orgId)
+        && request.auth.uid != uid
+        && validAccountLink(
+            orgId,
+            uid,
+            request.resource.data
+        );
 
       allow update, delete: if false;
     }
+
+    // ====================================================
+    // ORVIA - LINK MEMBER RECORD
+    // ====================================================
+
+    match /organizations/{orgId}/member_records/{recordId} {
+
+      allow update: if isOrgAdmin(orgId)
+        && resource.data.linkedUid == null
+        && request.resource.data.linkedUid is string
+        && request.resource.data.linkedUid.size() > 0
+
+        && request.resource.data
+        .diff(resource.data)
+        .affectedKeys()
+        .hasOnly([
+          'linkedUid',
+          'updatedAt'
+        ])
+
+        && request.resource.data.updatedAt
+        == request.time
+
+        && !exists(
+            accountLinkPath(
+                orgId,
+                request.resource.data.linkedUid
+            )
+        )
+
+        && getAfter(
+            accountLinkPath(
+                orgId,
+                request.resource.data.linkedUid
+            )
+        ).data.recordId == recordId
+
+        && getAfter(
+            accountLinkPath(
+                orgId,
+                request.resource.data.linkedUid
+            )
+        ).data.linkedAt == request.time;
+    }
+
+    // ====================================================
+    // ORVIA - LINKED TASK OWNERSHIP
+    // ====================================================
+
+    function isLinkedTaskOwner(orgId, assigneeId) {
+      return isOrgMember(orgId)
+        && (
+          assigneeId == request.auth.uid
+          ||
+            (
+              exists(
+                  accountLinkPath(
+                      orgId,
+                      request.auth.uid
+                  )
+              )
+              && get(
+                accountLinkPath(
+                    orgId,
+                    request.auth.uid
+                )
+            ).data.recordId == assigneeId
+            )
+        );
+    }
+
+    // ====================================================
+    // ORVIA - LINKED MEMBER TASK ACCESS
+    // ====================================================
+
+    match /organizations/{orgId}/tasks/{taskId} {
+
+      allow read: if isOrgRegularMember(orgId)
+        && isLinkedTaskOwner(
+            orgId,
+            resource.data.assigneeId
+        );
+
+      allow update: if isOrgRegularMember(orgId)
+
+        && isLinkedTaskOwner(
+            orgId,
+            resource.data.assigneeId
+        )
+
+        && validOrganizationTask(
+            request.resource.data
+        )
+
+        && request.resource.data
+        .diff(resource.data)
+        .affectedKeys()
+        .hasOnly([
+          'status',
+          'completedAt',
+          'updatedAt'
+        ])
+
+        && request.resource.data.updatedAt
+        == request.time
+
+        && (
+          (
+            request.resource.data.status
+          == 'completed'
+            && (
+            request.resource.data.completedAt
+          == request.time
+            ||
+              (
+                resource.data.status
+              == 'completed'
+                && request.resource.data.completedAt
+              == resource.data.completedAt
+              )
+          )
+          )
+          ||
+            (
+              request.resource.data.status
+            != 'completed'
+              && request.resource.data.completedAt == null
+            )
+        );
+    }
+
+    // ====================================================
+    // ORVIA - DEFAULT SECURITY
+    // DENY ALL UNKNOWN COLLECTIONS
+    // ====================================================
 
     match /{document=**} {
       allow read, write: if false;

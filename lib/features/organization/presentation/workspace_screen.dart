@@ -1,6 +1,5 @@
-
 import 'package:flutter/material.dart';
-
+import '../../dashboard/presentation/organization_role_gate.dart';
 import '../../member/data/member_role.dart';
 import '../data/organization_model.dart';
 import '../data/organization_repository.dart';
@@ -10,12 +9,10 @@ class WorkspaceScreen extends StatefulWidget {
   const WorkspaceScreen({super.key});
 
   @override
-  State<WorkspaceScreen> createState() =>
-      _WorkspaceScreenState();
+  State<WorkspaceScreen> createState() => _WorkspaceScreenState();
 }
 
-class _WorkspaceScreenState
-    extends State<WorkspaceScreen> {
+class _WorkspaceScreenState extends State<WorkspaceScreen> {
   final _repository = OrganizationRepository();
 
   late Stream<List<String>> _organizationsStream;
@@ -26,16 +23,14 @@ class _WorkspaceScreenState
   void initState() {
     super.initState();
 
-    _organizationsStream =
-        _repository.watchOrganizationIds();
+    _organizationsStream = _repository.watchOrganizationIds();
   }
 
   Future<void> _createWorkspace() async {
     final result = await Navigator.push<String>(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-        const CreateOrganizationScreen(),
+        builder: (_) => const CreateOrganizationScreen(),
       ),
     );
 
@@ -83,7 +78,7 @@ class _WorkspaceScreenState
           const SizedBox(height: 12),
           const Text(
             'Buat workspace pertama untuk '
-                'mengelola organisasi dan timmu.',
+            'mengelola organisasi dan timmu.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Color(0xFF64748B),
@@ -141,18 +136,14 @@ class _WorkspaceScreenState
                 ),
               ],
             ),
-
             const SizedBox(height: 8),
-
             const Text(
               'One place for all your organizations.',
               style: TextStyle(
                 color: Color(0xFF64748B),
               ),
             ),
-
             const SizedBox(height: 28),
-
             if (snapshot.hasError)
               Column(
                 children: [
@@ -175,8 +166,7 @@ class _WorkspaceScreenState
                   ),
                 ],
               )
-            else if (snapshot.connectionState ==
-                ConnectionState.waiting)
+            else if (snapshot.connectionState == ConnectionState.waiting)
               const Padding(
                 padding: EdgeInsets.all(32),
                 child: Center(
@@ -184,39 +174,34 @@ class _WorkspaceScreenState
                 ),
               )
             else if (ids.isEmpty)
-                _buildEmptyState()
-              else ...[
-                  Text(
-                    '${ids.length} ORGANIZATIONS',
-                    style: const TextStyle(
-                      color: Color(0xFF64748B),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  for (final id in ids)
-                    Padding(
-                      padding:
-                      const EdgeInsets.only(bottom: 16),
-                      child: _organizationCard(id),
-                    ),
-                ],
-
+              _buildEmptyState()
+            else ...[
+              Text(
+                '${ids.length} ORGANIZATIONS',
+                style: const TextStyle(
+                  color: Color(0xFF64748B),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 1,
+                ),
+              ),
+              const SizedBox(height: 16),
+              for (final id in ids)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: _organizationCard(id),
+                ),
+            ],
             const SizedBox(height: 24),
-
             OutlinedButton.icon(
               onPressed: _createWorkspace,
               icon: const Icon(Icons.add_business_outlined),
               label: const Text('New Organization'),
             ),
-
             const SizedBox(height: 12),
-
             const Text(
               'Fitur bergabung melalui undangan '
-                  'akan tersedia pada tahap berikutnya.',
+              'akan tersedia pada tahap berikutnya.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Color(0xFF64748B),
@@ -241,12 +226,10 @@ class _OrganizationCard extends StatefulWidget {
   });
 
   @override
-  State<_OrganizationCard> createState() =>
-      _OrganizationCardState();
+  State<_OrganizationCard> createState() => _OrganizationCardState();
 }
 
-class _OrganizationCardState
-    extends State<_OrganizationCard> {
+class _OrganizationCardState extends State<_OrganizationCard> {
   late Stream<OrganizationModel> _organizationStream;
   late Stream<MemberRole> _roleStream;
 
@@ -254,11 +237,20 @@ class _OrganizationCardState
   void initState() {
     super.initState();
 
-    _organizationStream = widget.repository
-        .watchOrganization(widget.organizationId);
+    _organizationStream =
+        widget.repository.watchOrganization(widget.organizationId);
 
-    _roleStream = widget.repository
-        .watchMyRole(widget.organizationId);
+    _roleStream = widget.repository.watchMyRole(widget.organizationId);
+  }
+
+  void _openWorkspace() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OrganizationRoleGate(
+          organizationId: widget.organizationId,
+        ),
+      ),
+    );
   }
 
   @override
@@ -302,15 +294,13 @@ class _OrganizationCardState
             borderRadius: BorderRadius.circular(24),
           ),
           child: Column(
-            crossAxisAlignment:
-            CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
                   CircleAvatar(
                     radius: 26,
-                    backgroundColor:
-                    const Color(0x33FFFFFF),
+                    backgroundColor: const Color(0x33FFFFFF),
                     child: Text(
                       organization.initials,
                       style: const TextStyle(
@@ -325,22 +315,18 @@ class _OrganizationCardState
                     stream: _roleStream,
                     builder: (context, roleSnapshot) {
                       return Container(
-                        padding:
-                        const EdgeInsets.symmetric(
+                        padding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 8,
                         ),
                         decoration: BoxDecoration(
-                          color:
-                          const Color(0x33FFFFFF),
-                          borderRadius:
-                          BorderRadius.circular(20),
+                          color: const Color(0x33FFFFFF),
+                          borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
                           roleSnapshot.hasError
                               ? 'Role unavailable'
-                              : roleSnapshot.data?.label
-                              ?? 'Loading...',
+                              : roleSnapshot.data?.label ?? 'Loading...',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 11,
@@ -394,6 +380,31 @@ class _OrganizationCardState
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _openWorkspace,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF6D28D9),
+                    minimumSize: const Size(0, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 20,
+                  ),
+                  label: const Text(
+                    'Open Workspace',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),

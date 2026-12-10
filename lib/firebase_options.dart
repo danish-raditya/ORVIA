@@ -23,20 +23,11 @@ class DefaultFirebaseOptions {
       case TargetPlatform.android:
         return android;
       case TargetPlatform.iOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for ios - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return ios;
       case TargetPlatform.macOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for macos - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return macos;
       case TargetPlatform.windows:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for windows - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return windows;
       case TargetPlatform.linux:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for linux - '
@@ -64,5 +55,33 @@ class DefaultFirebaseOptions {
     authDomain: 'manajemen-organisasi-8064b.firebaseapp.com',
     storageBucket: 'manajemen-organisasi-8064b.firebasestorage.app',
     measurementId: 'G-CNPJ0VH5VV',
+  );
+
+  static const FirebaseOptions macos = FirebaseOptions(
+    apiKey: 'AIzaSyBdCRA-wg6mmdFPgqwDlG_djek7W8558pY',
+    appId: '1:93622229959:ios:10d84f344efe90ef2857e2',
+    messagingSenderId: '93622229959',
+    projectId: 'manajemen-organisasi-8064b',
+    storageBucket: 'manajemen-organisasi-8064b.firebasestorage.app',
+    iosBundleId: 'com.example.manajemenKegiatan',
+  );
+
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyBdCRA-wg6mmdFPgqwDlG_djek7W8558pY',
+    appId: '1:93622229959:ios:10d84f344efe90ef2857e2',
+    messagingSenderId: '93622229959',
+    projectId: 'manajemen-organisasi-8064b',
+    storageBucket: 'manajemen-organisasi-8064b.firebasestorage.app',
+    iosBundleId: 'com.example.manajemenKegiatan',
+  );
+
+  static const FirebaseOptions windows = FirebaseOptions(
+    apiKey: 'AIzaSyC8R_inJJczWCcFkDE35cd_2AlQQaZSr4Q',
+    appId: '1:93622229959:web:2b00fb7876c883672857e2',
+    messagingSenderId: '93622229959',
+    projectId: 'manajemen-organisasi-8064b',
+    authDomain: 'manajemen-organisasi-8064b.firebaseapp.com',
+    storageBucket: 'manajemen-organisasi-8064b.firebasestorage.app',
+    measurementId: 'G-S01BK0GY0F',
   );
 }

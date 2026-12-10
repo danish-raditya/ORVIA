@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class OrganizationModel {
@@ -19,8 +18,8 @@ class OrganizationModel {
   });
 
   factory OrganizationModel.fromFirestore(
-      DocumentSnapshot<Map<String, dynamic>> document,
-      ) {
+    DocumentSnapshot<Map<String, dynamic>> document,
+  ) {
     final data = document.data();
 
     if (data == null) {
@@ -32,10 +31,8 @@ class OrganizationModel {
       name: data['name'] as String? ?? '',
       description: data['description'] as String? ?? '',
       ownerId: data['ownerId'] as String? ?? '',
-      createdAt:
-      (data['createdAt'] as Timestamp?)?.toDate(),
-      updatedAt:
-      (data['updatedAt'] as Timestamp?)?.toDate(),
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
+      updatedAt: (data['updatedAt'] as Timestamp?)?.toDate(),
     );
   }
 
@@ -52,8 +49,7 @@ class OrganizationModel {
       return words.first[0].toUpperCase();
     }
 
-    return '${words.first[0]}${words.last[0]}'
-        .toUpperCase();
+    return '${words.first[0]}${words.last[0]}'.toUpperCase();
   }
 
   Map<String, dynamic> toCreateMap() {

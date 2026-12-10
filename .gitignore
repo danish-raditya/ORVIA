@@ -78,3 +78,6 @@ Thumbs.db
 
 # ORVIA local development credentials
 config/demo.local.json
+# Backup files
+*.bak
+config/demo.local.json
