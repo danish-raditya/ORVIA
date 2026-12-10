@@ -81,3 +81,6 @@ config/demo.local.json
 # Backup files
 *.bak
 config/demo.local.json
+
+# Firebase local cache
+.firebase/
