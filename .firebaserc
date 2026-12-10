@@ -1,0 +1,15 @@
+{
+  "projects": {
+    "default": "manajemen-organisasi-8064b"
+  },
+  "targets": {
+    "manajemen-organisasi-8064b": {
+      "hosting": {
+        "orvia": [
+          "orvia"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}
